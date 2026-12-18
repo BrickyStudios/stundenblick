@@ -141,7 +141,7 @@ fun SettingsScreen(repo: Repo, current: Element?, onBack: () -> Unit, onSetOwn: 
                 var result by remember { mutableStateOf<String?>(null) }
                 var checking by remember { mutableStateOf(false) }
                 val untisName = repo.own.value?.takeIf { it.kind == Kind.STUDENT }?.longName.orEmpty()
-                Text("Stehen die Nachschreibtermine als Tabelle auf der Webseite deiner Schule, zeigt die App deine im Plan, bei den Klausuren und auf der Heute-Seite. Deine Stunden in der Zeit sind durchgestrichen. Sie sieht alle zwei Stunden nach, wenn du die App öffnest.",
+                Text("Stehen die Nachschreibtermine als Tabelle auf der Webseite deiner Schule, zeigt die App deine im Plan, bei den Klausuren und auf der Heute-Seite. Deine Stunden in der Zeit sind durchgestrichen. Sie sieht alle zwei Stunden nach. Neue Termine meldet sie, wenn die Benachrichtigungen unten an sind.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Adresse der Seite") }, placeholder = { Text("https://…") },
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))

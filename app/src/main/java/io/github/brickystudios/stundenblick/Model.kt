@@ -345,6 +345,15 @@ object RetakeParse {
         }
     }
 
+    /** a line per retake that was not there before ([known]: the ids of the last answer); a moved date counts as new */
+    fun news(known: Set<Long>, now: List<Exam>, master: Master?): List<String> {
+        val day = java.time.format.DateTimeFormatter.ofPattern("EE d.M.", java.util.Locale.GERMAN)
+        return now.filter { it.id !in known }.map { e ->
+            "Neu: ${e.name} am ${day.format(e.start)}" + (if (e.end.isAfter(e.start)) ", %02d:%02d".format(e.start.hour, e.start.minute) else "") +
+                e.roomIds.mapNotNull { master?.find(Kind.ROOM, it)?.name }.joinToString(", ").let { if (it.isEmpty()) "" else ", Raum $it" }
+        }
+    }
+
     /** In Untis' exam shape, so the exam list, the Heute card and the history take it as it is. */
     fun exam(r: Retake, master: Master?): JSONObject {
         val room = master?.elements?.get(Kind.ROOM)?.firstOrNull { it.name.replace(" ", "").equals(r.room.replace(" ", ""), true) }

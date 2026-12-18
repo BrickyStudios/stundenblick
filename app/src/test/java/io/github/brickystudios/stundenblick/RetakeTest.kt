@@ -62,6 +62,17 @@ class RetakeTest {
         assertEquals("same row, same id", RetakeParse.exam(english, master).getLong("id"), RetakeParse.exam(english, null).getLong("id"))
     }
 
+    @Test fun newRetakesBecomeMessages() {
+        val master = Master(mapOf(Kind.ROOM to listOf(Element(Kind.ROOM, 7, "M08"))), emptyList(), emptyList())
+        val (english, art) = RetakeParse.mine(RetakeParse.table(page), "Muster Anna", setOf("Q2"), today)
+        val exams = InfoParse.exams(JSONObject().put("exams", JSONArray().put(RetakeParse.exam(english, master)).put(RetakeParse.exam(art, master))))
+        assertEquals(listOf("Neu: Englisch GK (Nachschreiben) am Mo. 21.12., 08:30, Raum M08", "Neu: Kunst GK (Nachschreiben) am Mi. 23.12."),
+            RetakeParse.news(emptySet(), exams, master))
+        assertTrue("known ids stay quiet", RetakeParse.news(exams.map { it.id }.toSet(), exams, master).isEmpty())
+        val moved = InfoParse.exams(JSONObject().put("exams", JSONArray().put(RetakeParse.exam(english.copy(start = english.start.plusDays(1), end = english.end.plusDays(1)), master))))
+        assertEquals("a moved date is news", 1, RetakeParse.news(exams.map { it.id }.toSet(), moved, master).size)
+    }
+
     @Test fun showsInThePlanAndStrikesTheLessonsBelow() {
         val (english, art) = RetakeParse.mine(RetakeParse.table(page), "Muster Anna", setOf("Q2"), today)
         val exams = InfoParse.exams(JSONObject().put("exams", JSONArray().put(RetakeParse.exam(english, null)).put(RetakeParse.exam(art, null))))

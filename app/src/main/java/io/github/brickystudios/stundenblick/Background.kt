@@ -30,7 +30,8 @@ class ChangeJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         thread(name = "stundenblick-changes") {
             val repo = Repo.get(this)
-            val messages = runCatching { repo.checkChanges() }.getOrDefault(emptyList()) // offline: try again next hour, no false alarm
+            val messages = runCatching { repo.checkChanges() }.getOrDefault(emptyList()) + // offline: try again next hour, no false alarm
+                runCatching { repo.checkRetakes() }.getOrDefault(emptyList())
             if (messages.isNotEmpty() && repo.notify) notifyChanges(this, messages) // the job may run for the alarm alone
             AlarmLater.fire(this) // re-arms a waiting alarm after a reboot
             DayWidget.update(this)

@@ -325,6 +325,14 @@ class Repo private constructor(ctx: Context) {
         else infoOf(Info.EXAMS).data?.optJSONArray("exams").objects().filter { it.optBoolean("retake") }
             .let { InfoParse.exams(JSONObject().put("exams", org.json.JSONArray(it))) }
 
+    /** for the hourly job: reads the exams and the retake page when due, returns a line per new retake */
+    fun checkRetakes(): List<String> {
+        if (retakeUrl.isBlank() || infoOf(Info.EXAMS).data == null) return emptyList() // first answer: nothing to compare with
+        val known = retakeExams().map { it.id }.toSet()
+        kotlinx.coroutines.runBlocking { loadInfo(Info.EXAMS) }
+        return RetakeParse.news(known, retakeExams(), master.value)
+    }
+
     fun retakeNameOrOwn() = retakeName.ifBlank { own.value?.takeIf { it.kind == Kind.STUDENT }?.longName.orEmpty() }
 
     /** class names in the own plan (a student plan names its class in each lesson), for the retake grade check */
