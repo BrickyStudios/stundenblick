@@ -58,6 +58,14 @@ class Repo private constructor(ctx: Context) {
     var weekView: Boolean
         get() = prefs.getBoolean("weekView", true)
         set(v) = prefs.edit().putBoolean("weekView", v).apply()
+    /** the school's web page with the retake table; blank: off */
+    var retakeUrl: String
+        get() = prefs.getString("retakeUrl", "").orEmpty()
+        set(v) = prefs.edit().putString("retakeUrl", v.trim().let { if (it.isBlank() || "://" in it) it else "https://$it" }).apply()
+    /** the name the table lists; blank: the account's own name from Untis */
+    var retakeName: String
+        get() = prefs.getString("retakeName", "").orEmpty()
+        set(v) = prefs.edit().putString("retakeName", v.trim()).apply()
 
     private fun readJson(name: String): JSONObject? = File(dir, name).takeIf { it.exists() }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() }
     private fun writeJson(name: String, o: JSONObject) {
@@ -217,6 +225,7 @@ class Repo private constructor(ctx: Context) {
         val base = w.periods ?: if (w.error != null) emptyList() else return w
         val earlier = sourceWeeks(monday).map { m -> java.time.temporal.ChronoUnit.WEEKS.between(m, monday) to weeks[weekKey(e, m)]?.periods }
         val ps = Derive.project(base, monday, earlier, LocalDate.now(), master.value)
+            .let { if (e.key == own.value?.key) Derive.retakes(it, retakeExams(), monday) else it }
         return if (ps.size == base.size) w else w.copy(periods = ps)
     }
 
@@ -278,14 +287,16 @@ class Repo private constructor(ctx: Context) {
         if (!offers(k)) return@withContext
         val cur = infoOf(k)
         val today = LocalDate.now()
-        val due = if (k == Info.MESSAGES) Fetch.message(cur.savedAt, System.currentTimeMillis(), force)
+        // retake dates change at short notice: with a retake page the exams are asked like the message, every two hours
+        val due = if (k == Info.MESSAGES || (k == Info.EXAMS && retakeUrl.isNotBlank())) Fetch.message(cur.savedAt, System.currentTimeMillis(), force)
         else Fetch.daily(cur.day?.let { runCatching { LocalDate.parse(it) }.getOrNull() }, today, force)
         if (!due || cur.loading) { info[k] = cur; return@withContext }
         info[k] = cur.copy(loading = true, error = null)
         val own = own.value
         runCatching {
             when (k) {
-                Info.EXAMS -> if (p.demo) Demo.exams() else Untis.exams(p, own!!.kind, own.id, today, schoolYear(today)?.endInclusive ?: today.plusDays(90))
+                Info.EXAMS -> (if (p.demo) Demo.exams() else Untis.exams(p, own!!.kind, own.id, today, schoolYear(today)?.endInclusive ?: today.plusDays(90)))
+                    .also { withRetakes(it, cur.data, today) }
                 Info.HOMEWORK -> if (p.demo) Demo.homework() else Untis.homework(p, own!!.kind, own.id, today.minusDays(7), today.plusDays(28))
                 Info.ABSENCES -> if (p.demo) Demo.absences() else Untis.absences(p, schoolYear(today)?.start ?: today.minusDays(180), today)
                 Info.MESSAGES -> if (p.demo) Demo.messagesOfDay() else Untis.messagesOfDay(p, today)
@@ -307,6 +318,53 @@ class Repo private constructor(ctx: Context) {
                 } else info[k] = cur.copy(loading = false, error = Errors.explain(e)) // network: keep the cache and the day unset
             },
         )
+    }
+
+    /** the retakes in the cached exam answer, for the plan */
+    fun retakeExams(): List<Exam> = if (retakeUrl.isBlank()) emptyList()
+        else infoOf(Info.EXAMS).data?.optJSONArray("exams").objects().filter { it.optBoolean("retake") }
+            .let { InfoParse.exams(JSONObject().put("exams", org.json.JSONArray(it))) }
+
+    fun retakeNameOrOwn() = retakeName.ifBlank { own.value?.takeIf { it.kind == Kind.STUDENT }?.longName.orEmpty() }
+
+    /** class names in the own plan (a student plan names its class in each lesson), for the retake grade check */
+    private fun ownClasses(): Set<String> {
+        val e = own.value ?: return emptySet()
+        if (e.kind == Kind.CLASS) return setOfNotNull(master.value?.find(Kind.CLASS, e.id)?.name)
+        val monday = Parse.monday(LocalDate.now())
+        return (weeks[weekKey(e, monday)]?.periods ?: cachedPeriods(e, monday)).orEmpty()
+            .flatMap { it.of(Kind.CLASS) }.mapNotNull { master.value?.find(Kind.CLASS, it.id)?.name }.toSet()
+    }
+
+    private fun myRetakes(today: LocalDate): Pair<Int, List<Retake>> {
+        val rows = RetakeParse.table(Web.get(retakeUrl))
+        return rows.size to RetakeParse.mine(rows, retakeNameOrOwn(), ownClasses(), today)
+    }
+
+    /** adds the own retakes to Untis' exam answer; page not reachable: the retakes of the last answer stay */
+    private fun withRetakes(r: JSONObject, old: JSONObject?, today: LocalDate) {
+        if (retakeUrl.isBlank()) return
+        val add = runCatching { myRetakes(today).second.map { RetakeParse.exam(it, master.value) } }
+            .getOrElse { old?.optJSONArray("exams").objects().filter { it.optBoolean("retake") } }
+        val exams = r.optJSONArray("exams") ?: org.json.JSONArray().also { r.put("exams", it) }
+        add.forEach { exams.put(it) }
+    }
+
+    /** for the settings: reads the page once and says what it found, then refreshes the exams */
+    suspend fun testRetakes(): String = withContext(Dispatchers.IO) {
+        val msg = if (retakeUrl.isBlank()) "Aus." else runCatching { myRetakes(LocalDate.now()) }.fold(
+            { (rows, mine) ->
+                when {
+                    rows == 0 -> "Keine passende Tabelle gefunden. Sie braucht Spalten für Datum und Fach."
+                    retakeNameOrOwn().isBlank() -> "$rows Termine gelesen. Trag deinen Namen ein, dann zeigt die App deine."
+                    mine.isEmpty() -> "$rows Termine gelesen, keiner für dich."
+                    else -> "$rows Termine gelesen, ${mine.size} für dich. Sie stehen bei den Klausuren."
+                }
+            },
+            { "Seite nicht erreichbar" + (it.message?.let { m -> " ($m)" } ?: "") + "." },
+        )
+        loadInfo(Info.EXAMS, force = true)
+        msg
     }
 
     /** V4: a newly announced exam goes into the change history, without an extra request */

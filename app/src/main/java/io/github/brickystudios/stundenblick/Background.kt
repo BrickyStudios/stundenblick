@@ -260,7 +260,7 @@ class BreakInfo : android.content.BroadcastReceiver() {
 
         fun ownDay(repo: Repo, day: java.time.LocalDate): List<Period> {
             val own = repo.own.value ?: return emptyList()
-            val ps = repo.cachedPeriods(own, Parse.monday(day)) ?: return emptyList()
+            val ps = repo.cachedPeriods(own, Parse.monday(day))?.let { Derive.retakes(it, repo.retakeExams(), Parse.monday(day)) } ?: return emptyList()
             return Derive.blocks(Filter.apply(ps, repo.hidden(own)).filter { it.start.toLocalDate() == day })
         }
 

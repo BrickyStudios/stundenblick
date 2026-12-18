@@ -116,3 +116,29 @@ object Untis {
         }
     }
 }
+
+/** A plain GET for a page outside Untis (the retake table). The address is the user's: only http(s), at most 2 MB. */
+object Web {
+    fun get(url: String): String {
+        val u = URL(url)
+        if (u.protocol != "https" && u.protocol != "http") throw IOException("keine Webadresse")
+        val c = (u.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 10_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "text/html")
+        }
+        try {
+            if (c.responseCode !in 200..299) throw IOException("HTTP ${c.responseCode}")
+            val out = java.io.ByteArrayOutputStream()
+            c.inputStream.use { s ->
+                val buf = ByteArray(8192)
+                while (out.size() < 2 shl 20) { val n = s.read(buf); if (n < 0) break; out.write(buf, 0, n) }
+            }
+            val bytes = out.toByteArray()
+            val charset = Regex("charset=([\\w-]+)").find(c.contentType.orEmpty())?.groupValues?.get(1)
+            return String(bytes, runCatching { charset(charset!!) }.getOrDefault(Charsets.UTF_8))
+        } finally {
+            c.disconnect()
+        }
+    }
+}

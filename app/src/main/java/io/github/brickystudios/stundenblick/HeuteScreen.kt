@@ -83,7 +83,8 @@ fun HeuteScreen(repo: Repo, onOpenPlan: () -> Unit, onHistory: () -> Unit, onSet
     }
 
     val hidden = remember(repo.hiddenVersion.value, own.key) { repo.hidden(own) }
-    fun week(monday: LocalDate) = repo.weeks[repo.weekKey(own, monday)]
+    val retakes = repo.retakeExams()
+    fun week(monday: LocalDate) = repo.weeks[repo.weekKey(own, monday)]?.let { w -> w.periods?.let { w.copy(periods = Derive.retakes(it, retakes, monday)) } ?: w }
     val thisMonday = Parse.monday(today)
     val saturday = week(thisMonday)?.periods?.any { it.start.dayOfWeek == DayOfWeek.SATURDAY } == true
     val nextDay = Derive.nextSchoolDay(today, master, saturday)
@@ -103,7 +104,8 @@ fun HeuteScreen(repo: Repo, onOpenPlan: () -> Unit, onHistory: () -> Unit, onSet
     val state = Derive.now(todays, now)
     val schoolOver = todays.none { it.end.isAfter(now) }
     val later = todays.filter { it.start.isAfter(now) }.sortedBy { it.start }
-    val weekCount = week(thisMonday)?.periods?.let { Derive.weekCount(Derive.blocks(Filter.apply(it, hidden))) }
+    // the school's changes, without the own retakes
+    val weekCount = repo.weeks[repo.weekKey(own, thisMonday)]?.periods?.let { Derive.weekCount(Derive.blocks(Filter.apply(it, hidden))) }
     val recent = repo.history.value.filter { System.currentTimeMillis() - it.at < 24 * 3600_000L }.asReversed()
     val holiday = master?.let { Derive.nextHoliday(today, it) }
     val error = week(thisMonday)?.error

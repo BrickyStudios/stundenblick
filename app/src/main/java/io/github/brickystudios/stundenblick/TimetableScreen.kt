@@ -445,7 +445,8 @@ private fun RefLine(p: Period, kind: Kind, master: Master?, onOpen: ((Element) -
 @Composable
 private fun DetailSheet(repo: Repo, p: Period, master: Master?, onOpen: (Element) -> Unit, onDismiss: () -> Unit) {
     val s = LocalSignals.current
-    val extra by produceState<Result<Parse.Extra?>?>(null, p.id) { value = if (p.projected) Result.success(null) else repo.extra(p) }
+    // id below 0: a retake from the school's page, Untis knows nothing more about it
+    val extra by produceState<Result<Parse.Extra?>?>(null, p.id) { value = if (p.projected || p.id < 0) Result.success(null) else repo.extra(p) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -463,7 +464,8 @@ private fun DetailSheet(repo: Repo, p: Period, master: Master?, onOpen: (Element
             RefLine(p, Kind.TEACHER, master, onOpen)
             RefLine(p, Kind.ROOM, master, onOpen)
             RefLine(p, Kind.CLASS, master, onOpen)
-            listOf(p.substText, p.info, p.lessonText).filter { t -> t.isNotBlank() && tags.none { it.first.equals(t, true) } }.distinct().forEach { Text(it, fontSize = 15.sp) }
+            // a lesson without subject already has its text as the title
+            listOf(p.substText, p.info, p.lessonText).filter { t -> t.isNotBlank() && t != master.subject(p, long = true) && tags.none { it.first.equals(t, true) } }.distinct().forEach { Text(it, fontSize = 15.sp) }
             HorizontalDivider(color = s.line)
             when (val r = extra) {
                 null -> Row(verticalAlignment = Alignment.CenterVertically) {

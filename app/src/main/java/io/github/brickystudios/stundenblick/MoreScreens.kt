@@ -95,7 +95,7 @@ fun MehrScreen(repo: Repo, onHistory: () -> Unit, onRooms: () -> Unit, onSetting
             val unseen = repo.history.value.count { !it.seen }
             Entry("Änderungsverlauf", if (unseen > 0) "$unseen neu" else "${repo.history.value.size} Einträge der letzten 60 Tage", onHistory)
             Entry("Raumfinder", if (repo.rooms.value.isEmpty()) "Räume wählen und sehen, wann sie frei sind" else "${repo.rooms.value.size} Räume", onRooms)
-            Entry("Einstellungen", "Konto, Kurse ausblenden, Meldungen, Verbindungstest", onSettings)
+            Entry("Einstellungen", "Konto, Kurse ausblenden, Nachschreibklausuren, Meldungen, Verbindungstest", onSettings)
         }
     }
 }

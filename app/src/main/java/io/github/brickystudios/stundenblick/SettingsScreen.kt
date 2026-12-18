@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -29,6 +30,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -46,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -130,6 +133,28 @@ fun SettingsScreen(repo: Repo, current: Element?, onBack: () -> Unit, onSetOwn: 
                     }
                 }
                 if (subjects.isNotEmpty() && subjects.all { it.id in hidden }) Text("Alles ausgeblendet: der Plan bleibt leer.", color = LocalSignals.current.changed, fontSize = 13.sp)
+            }
+
+            if (repo.own.value != null) Section("Nachschreibklausuren") {
+                var url by remember { mutableStateOf(repo.retakeUrl) }
+                var name by remember { mutableStateOf(repo.retakeName) }
+                var result by remember { mutableStateOf<String?>(null) }
+                var checking by remember { mutableStateOf(false) }
+                val untisName = repo.own.value?.takeIf { it.kind == Kind.STUDENT }?.longName.orEmpty()
+                Text("Stehen die Nachschreibtermine als Tabelle auf der Webseite deiner Schule, zeigt die App deine im Plan, bei den Klausuren und auf der Heute-Seite. Deine Stunden in der Zeit sind durchgestrichen. Sie sieht alle zwei Stunden nach, wenn du die App öffnest.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+                OutlinedTextField(url, { url = it }, Modifier.fillMaxWidth(), label = { Text("Adresse der Seite") }, placeholder = { Text("https://…") },
+                    singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Dein Name in der Tabelle") }, placeholder = { Text(untisName.ifBlank { "Vorname Nachname" }) },
+                    singleLine = true, supportingText = { Text(if (untisName.isBlank()) "Vorname und Nachname" else "Leer lassen: der Name aus Untis") })
+                OutlinedButton(shape = ControlShape, enabled = !checking, onClick = {
+                    repo.retakeUrl = url
+                    repo.retakeName = name
+                    url = repo.retakeUrl
+                    checking = true
+                    scope.launch { result = repo.testRetakes(); checking = false }
+                }) { Text(if (checking) "Prüft …" else "Übernehmen und prüfen") }
+                result?.let { Text(it, fontSize = 13.sp) }
             }
 
             Section("Benachrichtigungen") {
@@ -223,7 +248,7 @@ fun SettingsScreen(repo: Repo, current: Element?, onBack: () -> Unit, onSetOwn: 
 
             Section("Über") {
                 Text("Stundenblick ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.Medium)
-                Text("Nicht mit der Untis GmbH verbunden. Stundenblick zeigt alles, was deine Schule für dein Konto freigibt, aber nicht mehr. Daten gehen nur an den WebUntis-Server deiner Schule und, für Updates, an GitHub.",
+                Text("Nicht mit der Untis GmbH verbunden. Stundenblick zeigt alles, was deine Schule für dein Konto freigibt, aber nicht mehr. Daten gehen nur an den WebUntis-Server deiner Schule, für Updates an GitHub und, wenn du eine eingetragen hast, an die Seite mit den Nachschreibklausuren.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
                 Text("Freie Software (GPL-3.0)", fontSize = 13.sp)
                 TextButton(onClick = { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL))) }) { Text("Quellcode und Fehler melden") }

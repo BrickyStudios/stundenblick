@@ -288,3 +288,72 @@ object InfoParse {
         .replace(Regex("&#(\\d+);")) { m -> m.groupValues[1].toIntOrNull()?.let { String(Character.toChars(it)) } ?: "" }
         .lines().map { it.trim() }.joinToString("\n").replace(Regex("\n{3,}"), "\n\n").trim()
 }
+
+// ---- retake exams ("Nachschreibklausuren"): a table on the school's own website. The page is a setting, so the code names no school.
+
+data class Retake(val last: String, val first: String, val grade: String, val course: String, val subject: String, val teacher: String,
+                  val start: LocalDateTime, val end: LocalDateTime, val room: String, val time: String)
+
+object RetakeParse {
+    private fun norm(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}"), "")
+        .lowercase().replace(".", " ").trim()
+    private fun words(s: String) = norm(s).split(Regex("\\s+")).filter(String::isNotEmpty)
+
+    /** Every row of every table whose header names at least Datum and Fach; rows without a date are dropped. */
+    fun table(html: String): List<Retake> {
+        var col: Map<String, Int>? = null
+        val out = mutableListOf<Retake>()
+        for (tr in Regex("(?is)<tr[^>]*>(.*?)</tr>").findAll(html)) {
+            val cells = Regex("(?is)<t[hd][^>]*>(.*?)</t[hd]>").findAll(tr.groupValues[1]).map { InfoParse.html(it.groupValues[1]) }.toList()
+            val head = cells.map(::norm)
+            if ("datum" in head && head.any { it.startsWith("fach") }) {
+                fun at(vararg keys: String) = head.indexOfFirst { h -> keys.any { h.startsWith(it) } }
+                col = mapOf("last" to at("nachname", "name"), "first" to at("vorname"), "grade" to at("stufe", "jahrgang", "klasse"),
+                    "course" to at("kurs"), "subject" to at("fach"), "teacher" to at("lehrer", "lehrkraft"), "date" to at("datum"),
+                    "time" to at("uhrzeit", "zeit"), "room" to at("raum"))
+                continue
+            }
+            val c = col ?: continue
+            fun get(k: String) = c[k]?.let { cells.getOrNull(it) }.orEmpty()
+            val d = Regex("(\\d{1,2})\\.(\\d{1,2})\\.(\\d{2,4})").find(get("date"))?.groupValues ?: continue // shortcut: a date without year is skipped
+            val date = runCatching { LocalDate.of(d[3].toInt().let { if (it < 100) 2000 + it else it }, d[2].toInt(), d[1].toInt()) }.getOrNull() ?: continue
+            val t = Regex("(\\d{1,2})[.:](\\d{2})").findAll(get("time")).mapNotNull { runCatching { LocalTime.of(it.groupValues[1].toInt(), it.groupValues[2].toInt()) }.getOrNull() }.toList()
+            out += Retake(get("last"), get("first"), get("grade"), get("course"), get("subject"), get("teacher"),
+                date.atTime(t.firstOrNull() ?: LocalTime.MIDNIGHT), date.atTime(t.getOrNull(1) ?: t.firstOrNull() ?: LocalTime.MIDNIGHT),
+                get("room"), get("time"))
+        }
+        return out
+    }
+
+    /**
+     * The rows for [name] ("Muster Anna" or "Anna Muster", as Untis shows it): the first names must appear in it,
+     * the rest must start with the surname the table gives ("M." or "Muster"). [classes]: the own plan's classes;
+     * when known, the grade must fit one, so an "Anna M." of another year stays out. Past days are left out, like Untis does.
+     */
+    fun mine(rows: List<Retake>, name: String, classes: Set<String>, today: LocalDate): List<Retake> {
+        val me = words(name)
+        val grades = classes.map { norm(it).replace(" ", "") }
+        return rows.filter { r ->
+            val first = words(r.first)
+            val last = norm(r.last).replace(" ", "")
+            val at = (0..me.size - first.size).firstOrNull { first.isNotEmpty() && me.subList(it, it + first.size) == first } ?: return@filter false
+            val rest = me.take(at) + me.drop(at + first.size)
+            val g = norm(r.grade).replace(" ", "")
+            last.isNotEmpty() && (rest.any { it.startsWith(last) } || rest.joinToString("").startsWith(last)) &&
+                (grades.isEmpty() || g.isEmpty() || grades.any { it.startsWith(g) || g.startsWith(it) }) &&
+                !r.start.toLocalDate().isBefore(today)
+        }
+    }
+
+    /** In Untis' exam shape, so the exam list, the Heute card and the history take it as it is. */
+    fun exam(r: Retake, master: Master?): JSONObject {
+        val room = master?.elements?.get(Kind.ROOM)?.firstOrNull { it.name.replace(" ", "").equals(r.room.replace(" ", ""), true) }
+        val timeKnown = r.start.toLocalTime() != LocalTime.MIDNIGHT
+        val text = listOfNotNull(r.teacher.takeIf { it.isNotBlank() }?.let { "bei $it" }, r.room.takeIf { room == null && it.isNotBlank() }?.let { "Raum $it" },
+            r.time.takeIf { !timeKnown && it.isNotBlank() })
+        return JSONObject().put("id", -(listOf(r.subject, r.course, r.start, r.end).joinToString("|").hashCode().toLong() and 0x7fffffff) - 1)
+            .put("examType", "").put("name", "${r.subject} ${r.course}".trim().ifBlank { "Klausur" } + " (Nachschreiben)").put("text", text.joinToString(", "))
+            .put("startDateTime", "${r.start}Z").put("endDateTime", "${r.end}Z").put("roomIds", JSONArray(listOfNotNull(room?.id))).put("teacherIds", JSONArray())
+            .put("retake", true)
+    }
+}

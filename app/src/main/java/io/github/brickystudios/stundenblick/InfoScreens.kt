@@ -103,7 +103,7 @@ fun ExamsScreen(repo: Repo, onBack: () -> Unit) {
             }
             Text("${day.format(e.start)}, ${hm.format(e.start)}–${hm.format(e.end)}" + e.roomIds.joinToString { m?.find(Kind.ROOM, it)?.name ?: "" }.let { if (it.isBlank()) "" else ", Raum $it" },
                 fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            listOf(e.type, e.name.takeIf { it != subject?.longName }, e.text).filter { !it.isNullOrBlank() }.distinct().joinToString(", ").takeIf { it.isNotBlank() }
+            listOf(e.type, e.name.takeIf { subject != null && it != subject.longName }, e.text).filter { !it.isNullOrBlank() }.distinct().joinToString(", ").takeIf { it.isNotBlank() }
                 ?.let { Text(it, fontSize = 13.sp, color = LocalSignals.current.muted) }
         }
     }

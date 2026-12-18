@@ -57,6 +57,7 @@ In Stundenblick steckt außer den Android-Bausteinen (AndroidX, Jetpack Compose)
 - **Schule auf einen Blick:** alle freien Räume einer Stunde, bis wann sie frei sind und ob sie durch Entfall frei wurden, dazu wer wo Unterricht hat, durchsuchbar nach Klasse, Kurs, Lehrkraft oder Raum. Gibt die Schule Raum- oder Lehrkraftpläne nicht frei, setzt die App sie aus den Klassenplänen zusammen.
 - **Raumfinder** wie bei BetterUntis: einzelne Räume wählen und sehen, ob sie jetzt frei sind und bis wann.
 - **Info Center** wie bei BetterUntis: Klausuren, Hausaufgaben zum Abhaken, Nachricht des Tages, Sprechstunden mit Mail und Telefon, eigene Fehlzeiten. Was die Schule nicht freigibt, taucht nicht auf.
+- **Nachschreibklausuren:** stehen die Nachschreibtermine als Tabelle auf der Webseite deiner Schule, trägst du die Adresse einmal in den Einstellungen ein. Die App liest die Tabelle alle zwei Stunden, sucht deinen Namen (aus Untis oder selbst eingetragen) und zeigt deine Termine im Plan, bei den Klausuren und auf der Heute-Seite. Deine Stunden in der Zeit sind im Plan durchgestrichen. Gespeichert werden nur deine Zeilen.
 - **Pausen-Info** wie bei BetterUntis: in jeder Pause still die nächste Stunde mit Raum.
 - **Alarm** (abschaltbar, aus ab Werk): klingelt wie ein Wecker, auch auf lautlos und bei gesperrtem Handy mit eigenem Alarm-Bildschirm, sobald eine Stunde entfällt, ins Foyer verlegt wird oder EVA (eigenverantwortliches Arbeiten) eingetragen wird, bis du ihn ausstellst, höchstens 10 Minuten (die Meldung bleibt danach stehen). Nur in deinen Uhrzeiten (ab Werk 6 bis 22 Uhr) und auf Wunsch nicht während des Unterrichts; was dazwischen kommt, klingelt danach, falls es dann noch gilt.
 - **Stunden-Details:** Stundeninhalt, Hausaufgaben und Infotext, soweit die Schule sie einträgt.
@@ -83,7 +84,7 @@ In Stundenblick steckt außer den Android-Bausteinen (AndroidX, Jetpack Compose)
 ## Datenschutz
 
 - Kein eigener Server, kein Konto, kein Tracking.
-- Die App spricht nur mit dem WebUntis-Server deiner Schule und, für Updates, mit GitHub. Die Update-Prüfung lässt sich abschalten.
+- Die App spricht nur mit dem WebUntis-Server deiner Schule, für Updates mit GitHub und, wenn du eine eingetragen hast, mit der Seite mit den Nachschreibklausuren. Die Update-Prüfung lässt sich abschalten.
 - Die Ansicht „Schule“ lädt die Klassenpläne erst, wenn du es antippst: eine Anfrage pro Klasse, danach 6 Stunden aus dem Speicher.
 - Dein Passwort wird nicht gespeichert, nur der Zugangsschlüssel, den Untis dafür ausgibt. Er liegt im privaten App-Speicher und ist von Backups ausgenommen.
 

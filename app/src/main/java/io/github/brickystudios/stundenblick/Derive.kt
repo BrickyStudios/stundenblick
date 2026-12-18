@@ -87,6 +87,22 @@ object Derive {
         return periods.filterNot { p -> p.cancelled && events.any { e -> e.start < p.end && p.start < e.end } }
     }
 
+    /**
+     * Retakes from the school's web page in the own plan of [monday]'s week: each one an exam block; the own lessons at that
+     * time are struck through, since the student sits the retake. Only for showing: Untis' data and the change check stay untouched.
+     */
+    fun retakes(periods: List<Period>, exams: List<Exam>, monday: LocalDate): List<Period> {
+        val week = exams.filter { Parse.monday(it.start.toLocalDate()) == monday && it.end.isAfter(it.start) } // without a time it stays in the exam list only
+        if (week.isEmpty()) return periods
+        val struck = periods.map { p ->
+            if (p.cancelled || week.none { it.start < p.end && p.start < it.end }) p
+            else p.copy(states = p.states + "CANCELLED", substText = p.substText.ifBlank { "Nachschreibklausur" })
+        }
+        return (struck + week.map { e ->
+            Period(e.id, 0, e.start, e.end, e.roomIds.map { Ref(Kind.ROOM, it, 0) }, setOf("EXAM"), lessonText = e.name, info = e.text, exam = "Klausur")
+        }).sortedBy { it.start }
+    }
+
     /** excursion, assembly, multi-course exam: no subject, but a teacher who supervises */
     private fun isEvent(p: Period) = !p.cancelled && p.subjectId == null && p.of(Kind.TEACHER).any { it.id != 0L }
 
